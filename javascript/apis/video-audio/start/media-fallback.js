@@ -11,6 +11,18 @@
 
   const DEFAULT_ERROR_MESSAGE =
     "Unable to load video. Please check the media source and try again.";
+  let retryAttempt = 0;
+
+  for (const source of video.querySelectorAll("source")) {
+    const rawSrc = source.getAttribute("src");
+    if (rawSrc && !source.dataset.originalSrc) {
+      source.dataset.originalSrc = rawSrc;
+    }
+  }
+  const directSrc = video.getAttribute("src");
+  if (directSrc && !video.dataset.originalSrc) {
+    video.dataset.originalSrc = directSrc;
+  }
 
   function showFallback(message = DEFAULT_ERROR_MESSAGE) {
     player.classList.add("has-media-error");
@@ -43,6 +55,11 @@
     });
   }
 
+  function withRetryParam(rawUrl, attempt) {
+    const separator = rawUrl.includes("?") ? "&" : "?";
+    return `${rawUrl}${separator}retry=${attempt}`;
+  }
+
   video.addEventListener("error", evaluateMediaError);
   for (const source of video.querySelectorAll("source")) {
     source.addEventListener("error", evaluateMediaError);
@@ -58,6 +75,21 @@
       showFallback();
       return;
     }
+
+    retryAttempt += 1;
+    for (const source of sources) {
+      const baseSrc = source.dataset.originalSrc || source.getAttribute("src");
+      if (baseSrc) {
+        source.setAttribute("src", withRetryParam(baseSrc, retryAttempt));
+      }
+    }
+    if (video.hasAttribute("src")) {
+      const baseVideoSrc = video.dataset.originalSrc || video.getAttribute("src");
+      if (baseVideoSrc) {
+        video.setAttribute("src", withRetryParam(baseVideoSrc, retryAttempt));
+      }
+    }
+
     retryBtn.disabled = true;
     messageEl.textContent = "Retrying video...";
     video.load();
